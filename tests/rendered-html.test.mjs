@@ -40,6 +40,83 @@ test("redirects legacy domains to the canonical .com host with path and query in
   }
 });
 
+test("returns a real 404 for every invalid dynamic route", async () => {
+  for (const path of [
+    "/cartas/xpto-nao-existe-123/",
+    "/cartas/tipo/xpto-nao-existe-123/",
+    "/drops/page/",
+    "/drops/heishin/xpto-nao-existe-123/",
+    "/mods/xpto-nao-existe-123/",
+    "/blog/xpto-nao-existe-123/",
+    "/guias/xpto-nao-existe-123/",
+    "/passwords/xpto-nao-existe-123/",
+  ]) {
+    const response = await render(path);
+    assert.equal(response.status, 404, `${path} must return HTTP 404`);
+    assert.match(response.headers.get("content-type") ?? "", /^text\/html\b/i);
+  }
+});
+
+test("generates complete WordPress-backed sitemaps with lastmod", async () => {
+  const originalFetch = globalThis.fetch;
+  const headers = { "x-wp-total": "2", "x-wp-totalpages": "1" };
+  globalThis.fetch = async (input, init) => {
+    const url = String(input instanceof Request ? input.url : input);
+    if (url.includes("/wp-json/wp/v2/fm_carta?")) return Response.json([
+      { slug: "alpha-card", modified_gmt: "2026-11-20T10:00:00", status: "publish" },
+      { slug: "beta-card", modified_gmt: "2026-11-21T10:00:00", status: "publish" },
+    ], { headers });
+    if (url.includes("/wp-json/wp/v2/fm_personagem?")) return Response.json([
+      { slug: "alpha-duelist", modified_gmt: "2026-11-19T10:00:00", status: "publish" },
+      { slug: "beta-duelist", modified_gmt: "2026-11-20T10:00:00", status: "publish" },
+    ], { headers });
+    if (url.includes("/wp-json/wp/v2/fm_mod?")) return Response.json([
+      { slug: "alpha-mod", modified_gmt: "2026-11-18T10:00:00", status: "publish" },
+    ], { headers: { "x-wp-total": "1", "x-wp-totalpages": "1" } });
+    if (url.includes("/wp-json/wp/v2/posts?")) return Response.json([
+      { slug: "alpha-guide", modified_gmt: "2026-11-22T10:00:00", status: "publish", categories: [39] },
+      { slug: "alpha-post", modified_gmt: "2026-11-23T10:00:00", status: "publish", categories: [35] },
+    ], { headers });
+    if (url.includes("/wp-json/wp/v2/categories?")) return Response.json([
+      { id: 39, slug: "guias" },
+      { id: 35, slug: "produtos" },
+    ], { headers });
+    return originalFetch(input, init);
+  };
+
+  try {
+    const expectations = [
+      ["/sitemap-pages.xml", 7, ["/cartas/", "/passwords/", "/drops/", "/mods/", "/blog/", "/guias/"]],
+      ["/sitemap-cartas.xml", 2, ["/cartas/alpha-card/", "/cartas/beta-card/"]],
+      ["/sitemap-drops.xml", 8, ["/drops/alpha-duelist/", "/drops/alpha-duelist/s-pow/", "/drops/beta-duelist/b-c-d/"]],
+      ["/sitemap-mods.xml", 1, ["/mods/alpha-mod/"]],
+      ["/sitemap-blog.xml", 1, ["/blog/alpha-post/"]],
+      ["/sitemap-guias.xml", 1, ["/guias/alpha-guide/"]],
+    ];
+
+    for (const [path, expectedUrls, expectedLocations] of expectations) {
+      const response = await render(path);
+      const xml = await response.text();
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get("content-type"), "application/xml; charset=utf-8");
+      assert.equal((xml.match(/<url>/g) || []).length, expectedUrls);
+      assert.equal((xml.match(/<lastmod>/g) || []).length, expectedUrls);
+      for (const location of expectedLocations) assert.match(xml, new RegExp(location.replaceAll("/", "\\/")));
+      assert.doesNotMatch(xml, /cartas-mais-raras|mod-15-drop-x15|exodia-the-forbidden-one/);
+    }
+
+    const indexResponse = await render("/sitemap.xml");
+    const indexXml = await indexResponse.text();
+    assert.equal(indexResponse.status, 200);
+    assert.equal((indexXml.match(/<sitemap>/g) || []).length, 6);
+    assert.equal((indexXml.match(/<lastmod>/g) || []).length, 6);
+    assert.match(indexXml, /sitemap-guias\.xml/);
+    assert.match(indexXml, /sitemap-pages\.xml/);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("publishes self-referencing canonicals on indexable pages", async () => {
   for (const [path, canonical] of [
     ["/", "https://yugiohforbiddenmemories.com/"],

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { cards as localCards } from "../../../lib/catalog";
 import "../../portal.css";
 import "../passwords.css";
@@ -26,7 +27,9 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const tipo = (await params).tipo;
   const cards = await getCards();
-  const label = cards.find((card) => taxonomySlug(card.type) === taxonomySlug(tipo))?.type || tipo;
+  const matchingCard = cards.find((card) => taxonomySlug(card.type) === taxonomySlug(tipo));
+  if (!matchingCard) notFound();
+  const label = matchingCard.type;
   const canonicalSlug = taxonomySlug(label);
   const title = `Passwords de cartas ${label} – Yu-Gi-Oh! Forbidden Memories`;
   const description = `Passwords de cartas ${label} com códigos, imagens, ATK, DEF, atributos e custos em estrelas calculados a partir do catálogo de Forbidden Memories.`;
@@ -50,7 +53,8 @@ export default async function PasswordTypePage({ params, searchParams }: Props) 
   const cards = await getCards();
   const passwordCards = cards.filter((card) => card.password);
   const categoryCards = passwordCards.filter((card) => taxonomySlug(card.type) === taxonomySlug(raw));
-  const label = categoryCards[0]?.type || raw;
+  if (!categoryCards.length) notFound();
+  const label = categoryCards[0].type;
   const canonicalSlug = taxonomySlug(label);
   const filtered = sortPasswordCards(categoryCards.filter((card) => {
     const matchesQuery = !normalizedQuery || [card.name, card.namePt, card.attribute, card.password, card.id]

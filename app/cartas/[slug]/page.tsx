@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import "../../exact-card.css";
 import { cards as localCards } from "../../../lib/catalog";
@@ -9,7 +10,7 @@ import { taxonomySlug } from "../../../lib/wordpress-data";
 import { CardVisual } from "../../components/card-visual";
 import { AdSlot } from "../../components/ad-slot";
 import { CopyPassword } from "../../components/copy-password";
-import { MobileMenu, SiteHeader } from "../../components/site-header";
+import { MobileMenu } from "../../components/site-header";
 
 type PageProps={params:Promise<{slug:string}>};
 
@@ -19,10 +20,10 @@ const datasetCreator={"@type":"Organization",name:"Yu-Gi-Oh! Forbidden Memories"
 const datasetLicense="https://creativecommons.org/licenses/by/4.0/";
 
 export function generateStaticParams(){return localCards.map(card=>({slug:card.slug}))}
-export async function generateMetadata({params}:PageProps):Promise<Metadata>{const card=await getCard((await params).slug);if(!card)return{title:"Carta não encontrada | Yu-Gi-Oh! Forbidden Memories"};const title=`${card.name}: drops, password e stats | Yu-Gi-Oh! Forbidden Memories`;const description=`${card.name} (#${String(card.id).padStart(3,"0")}): password ${card.password}, ${card.atk} ATK, ${card.def} DEF e onde conseguir em Forbidden Memories.`;const image=getCardImage(card.slug);const imageSource=card.image||image?.src;const socialImage=imageSource?new URL(imageSource,`${SITE_ORIGIN}/`).toString():`${SITE_ORIGIN}/og.png`;return{title,description,alternates:{canonical:`/cartas/${card.slug}/`},openGraph:{title,description,siteName:"Yu-Gi-Oh! Forbidden Memories",url:`/cartas/${card.slug}/`,images:[{url:socialImage,width:image?.width,height:image?.height,alt:`Carta ${card.name}`}]},twitter:{card:"summary_large_image",title,description,images:[socialImage]}}}
+export async function generateMetadata({params}:PageProps):Promise<Metadata>{const card=await getCard((await params).slug);if(!card)notFound();const title=`${card.name}: drops, password e stats | Yu-Gi-Oh! Forbidden Memories`;const description=`${card.name} (#${String(card.id).padStart(3,"0")}): password ${card.password}, ${card.atk} ATK, ${card.def} DEF e onde conseguir em Forbidden Memories.`;const image=getCardImage(card.slug);const imageSource=card.image||image?.src;const socialImage=imageSource?new URL(imageSource,`${SITE_ORIGIN}/`).toString():`${SITE_ORIGIN}/og.png`;return{title,description,alternates:{canonical:`/cartas/${card.slug}/`},openGraph:{title,description,siteName:"Yu-Gi-Oh! Forbidden Memories",url:`/cartas/${card.slug}/`,images:[{url:socialImage,width:image?.width,height:image?.height,alt:`Carta ${card.name}`}]},twitter:{card:"summary_large_image",title,description,images:[socialImage]}}}
 
 export default async function CardPage({params}:PageProps){
-  const card=await getCard((await params).slug);if(!card)return <main><SiteHeader solid/><section className="not-found"><p>404</p><h1>Carta não encontrada</h1><a href="/cartas/">Voltar para as cartas</a></section></main>;
+  const card=await getCard((await params).slug);if(!card)notFound();
   const [cards,duelists]=await Promise.all([getCards(),getDuelists()]);const index=cards.findIndex(item=>item.slug===card.slug);const previous=cards[(index-1+cards.length)%cards.length];const next=cards[(index+1)%cards.length];const duelistsBySlug=new Map(duelists.map(duelist=>[duelist.slug,duelist]));
   const drops=card.drops;
   const related=cards.filter(item=>item.slug!==card.slug&&(item.type===card.type||item.attribute===card.attribute)).slice(0,6);

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import "../../exact-card.css";
 import "../mods.css";
@@ -17,7 +18,7 @@ const multiplierLabel = (value: string) => value && /^\d+(?:[.,]\d+)?$/.test(val
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const mod = await getMod((await params).slug);
-  if (!mod) return { title: "Mod não encontrado | Yu-Gi-Oh! Forbidden Memories" };
+  if (!mod) notFound();
   const title = `${mod.name} | Yu-Gi-Oh! Forbidden Memories`;
   const description = mod.summary || plainText(mod.content).slice(0, 160);
   const images = mod.image ? [{ url: mod.image, alt: mod.name }] : [];
@@ -32,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ModPage({ params }: Props) {
   const mod = await getMod((await params).slug);
-  if (!mod) return <div className="exact-card-page exact-mod-page"><SiteHeader solid /><main className="exact-wrap mod-not-found"><p>404</p><h1>Mod não encontrado</h1><a className="mod-primary-button" href="/mods/">Ver todos os mods</a></main><SiteFooter /></div>;
+  if (!mod) notFound();
 
   const modUrl = absoluteUrl(`/mods/${mod.slug}/`);
   const description = mod.summary || plainText(mod.content).slice(0, 240);

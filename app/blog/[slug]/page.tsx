@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import "../../portal.css";
 import "../blog-post.css";
 import { getPublishedPost, getPublishedPosts } from "../../../lib/wordpress";
 import { decodeWordPressText } from "../../../lib/wordpress-data";
 import { SITE_ORIGIN } from "../../../lib/site";
-import { PortalPage, SchemaScript } from "../../components/portal-components";
+import { SchemaScript } from "../../components/portal-components";
 import { AdSlot } from "../../components/ad-slot";
 import { SiteFooter } from "../../components/site-footer";
 import { SiteHeader } from "../../components/site-header";
@@ -142,7 +143,7 @@ function resolveBlogSchema(post: Awaited<ReturnType<typeof getPublishedPost>>) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const post = await getPublishedPost((await params).slug);
-  if (!post) return { title: "Artigo não encontrado | Yu-Gi-Oh! Forbidden Memories" };
+  if (!post) notFound();
   const postTitle = plainText(post.title.rendered);
   const title = `${postTitle} | Yu-Gi-Oh! Forbidden Memories`;
   const description = post.plainExcerpt;
@@ -159,7 +160,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function BlogPost({ params }: Props) {
   const slug = (await params).slug;
   const [post, publishedPosts] = await Promise.all([getPublishedPost(slug), getPublishedPosts(8)]);
-  if (!post) return <PortalPage eyebrow="ERRO 404" title="Artigo" accent="não encontrado" lead=""><section className="portal-section"><div className="shell"><a className="portal-button" href="/blog/">Voltar ao blog</a></div></section></PortalPage>;
+  if (!post) notFound();
   const schema = resolveBlogSchema(post);
   const title = plainText(post.title.rendered);
   const article = prepareArticleContent(post.content?.rendered);
